@@ -17,6 +17,7 @@ use std::time::{Duration, Instant, SystemTime};
 use anyhow::Result;
 use codewhale_execpolicy::{AskForApproval, ExecPolicyContext};
 use codewhale_protocol::runtime::DynamicToolSpec;
+use chrono::Utc;
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use serde_json::{Value, json};
@@ -376,6 +377,15 @@ pub struct EngineConfig {
     pub search_api_key: Option<String>,
     /// Optional DuckDuckGo-compatible HTML endpoint override.
     pub search_base_url: Option<String>,
+    /// Enable the closed-loop verification gate. When true, the engine
+    /// re-checks side-effect tool claims (write_file, edit_file, apply_patch,
+    /// exec_shell) before accepting them as fact.
+    /// Default: true in YOLO mode, false otherwise.
+    pub verification_enabled: bool,
+    /// Max auto-retry attempts when the verification gate fails.
+    /// File-mutating tools (write_file, edit_file, apply_patch) are
+    /// re-executed on [VERIFY FAIL] up to this many times. Default: 2.
+    pub verification_max_retries: u32,
     /// Per-step DeepSeek API timeout for sub-agent `create_message` requests.
     /// Resolved from `[subagents] api_timeout_secs` (clamped to 1..=1800)
     /// once at engine construction, then threaded onto every
@@ -483,6 +493,8 @@ impl Default for EngineConfig {
             tools: None,
             workspace_follow_symlinks: false,
             exec_policy_engine: codewhale_execpolicy::ExecPolicyEngine::new(Vec::new(), Vec::new()),
+            verification_enabled: true,
+            verification_max_retries: 2,
         }
     }
 }
@@ -599,6 +611,10 @@ pub struct Engine {
     /// — when LSP is disabled in config, this is an inert manager that
     /// always returns `None` from `diagnostics_for`.
     lsp_manager: Arc<crate::lsp::LspManager>,
+    /// Closed-loop verification gate. Re-checks tool claims before
+    /// the result enters the session message stream.
+    #[allow(dead_code)]
+    verify_config: verify::VerifyConfig,
     /// Session-scoped workshop variable store (#548). Shared across all tool
     /// calls so `last_tool_result` persists within the session and can be
     /// promoted to the parent context via `promote_to_context`.
@@ -743,6 +759,21 @@ impl Engine {
 
         let provider = api_config.api_provider();
         let env_var = provider.env_vars_label();
+        let env_var = match provider {
+            ApiProvider::Deepseek | ApiProvider::DeepseekCN => "DEEPSEEK_API_KEY",
+            ApiProvider::NvidiaNim => "NVIDIA_API_KEY/NVIDIA_NIM_API_KEY",
+            ApiProvider::Openai => "OPENAI_API_KEY",
+            ApiProvider::Atlascloud => "ATLASCLOUD_API_KEY",
+            ApiProvider::WanjieArk => "WANJIE_ARK_API_KEY/WANJIE_API_KEY/WANJIE_MAAS_API_KEY",
+            ApiProvider::Openrouter => "OPENROUTER_API_KEY",
+            ApiProvider::Novita => "NOVITA_API_KEY",
+            ApiProvider::Fireworks => "FIREWORKS_API_KEY",
+            ApiProvider::Moonshot => "MOONSHOT_API_KEY/KIMI_API_KEY",
+            ApiProvider::Sglang => "SGLANG_API_KEY",
+            ApiProvider::Vllm => "VLLM_API_KEY",
+            ApiProvider::Ollama => "OLLAMA_API_KEY",
+            ApiProvider::Xiaomi => "MIMO_API_KEY",
+        };
 
         Some(format!(
             "The rejected key came from {env_var}; no saved config key is present.\n\
@@ -1003,6 +1034,7 @@ impl Engine {
             seam_manager,
             turn_counter: 0,
             lsp_manager,
+            verify_config: verify::VerifyConfig::default(),
             pending_lsp_blocks: Vec::new(),
             slop_ledger_gate_cache: None,
             workshop_vars,
@@ -3928,6 +3960,7 @@ fn filter_tool_catalog_for_gates(
             && turn_loop::command_allows_tool(allowed_tools, &tool.name)
     });
 }
+pub(crate) mod verify;
 
 use self::approval::{ApprovalDecision, ApprovalResult, UserInputDecision};
 #[cfg(test)]

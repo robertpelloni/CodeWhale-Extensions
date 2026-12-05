@@ -65,6 +65,9 @@ const SUPPORTED_CONSTITUTION_SCHEMA: u32 = 1;
 /// `.codewhale/` takes priority over vendor-neutral `.agents/`, which takes
 /// priority over legacy `.deepseek/`. Global `WHALE.md` files are ignored and
 /// reported as migration-only diagnostics.
+/// its parents do not define project context. `.codewhale/` takes priority
+/// over vendor-neutral `.agents/` (AGENTS.md only), which takes priority over
+/// legacy `.deepseek/`.
 const GLOBAL_AGENTS_RELATIVE_PATH: &[&str] = &[".codewhale", "AGENTS.md"];
 const GLOBAL_AGENTS_VENDOR_NEUTRAL_PATH: &[&str] = &[".agents", "AGENTS.md"];
 const GLOBAL_AGENTS_LEGACY_PATH: &[&str] = &[".deepseek", "AGENTS.md"];
@@ -1223,6 +1226,19 @@ fn load_global_agents_context(workspace: &Path, home_dir: Option<&Path>) -> Opti
     // Global WHALE.md files are ignored and reported as migration-only
     // diagnostics, never loaded as fallback law.
     let mut warnings = ignored_global_whale_warnings(home);
+    // Priority order:
+    // 1. ~/.codewhale/WHALE.md      (CodeWhale-native)
+    // 2. ~/.codewhale/AGENTS.md     (new config directory)
+    // 3. ~/.agents/AGENTS.md        (vendor-neutral, AGENTS.md only)
+    // 4. ~/.deepseek/WHALE.md       (legacy fallback)
+    // 5. ~/.deepseek/AGENTS.md      (legacy fallback)
+    let candidates: &[&[&str]] = &[
+        GLOBAL_WHALE_RELATIVE_PATH,
+        GLOBAL_AGENTS_RELATIVE_PATH,
+        GLOBAL_AGENTS_VENDOR_NEUTRAL_PATH,
+        GLOBAL_WHALE_LEGACY_PATH,
+        GLOBAL_AGENTS_LEGACY_PATH,
+    ];
 
     for candidate in global_context_relative_paths() {
         let path = join_relative_components(home, candidate);

@@ -221,6 +221,73 @@ v0.9.0 是当前的集成轨道，正在那里汇聚的工作包括：
 
 完整且持续更新的逐位贡献者名单，请见
 [英文 README 的 Thanks 章节](README.md#thanks)——那里是权威的致谢记录。
+=======
+- **[merchloubna70-dot](https://github.com/merchloubna70-dot)** — 28 个 PR，涵盖功能、修复和 VS Code 扩展基础架构 (#645–#681)
+- **[WyxBUPT-22](https://github.com/WyxBUPT-22)** — Markdown 表格、粗体/斜体和水平线渲染 (#579)
+- **[loongmiaow-pixel](https://github.com/loongmiaow-pixel)** — Windows + 中国安装文档 (#578)
+- **[20bytes](https://github.com/20bytes)** — 用户记忆文档和帮助优化 (#569)
+- **[staryxchen](https://github.com/staryxchen)** — glibc 兼容性预检 (#556)
+- **[Vishnu1837](https://github.com/Vishnu1837)** — glibc 兼容性改进 (#565)
+- **[shentoumengxin](https://github.com/shentoumengxin)** — Shell `cwd` 边界验证 (#524)
+- **[toi500](https://github.com/toi500)** — Windows 粘贴修复报告
+- **[xsstomy](https://github.com/xsstomy)** — 终端启动重绘报告
+- **[melody0709](https://github.com/melody0709)** — 斜杠前缀回车激活报告
+- **[lloydzhou](https://github.com/lloydzhou)** 和 **[jeoor](https://github.com/jeoor)** — 压缩成本报告；lloydzhou 还贡献了确定性的环境上下文注入 (#813, #922) 和 KV 前缀缓存稳定化 (#1080)
+- **[Agent-Skill-007](https://github.com/Agent-Skill-007)** — README 清晰化改进 (#685)
+- **[woyxiang](https://github.com/woyxiang)** — Windows 安装文档 (#696)
+- **[wangfeng](mailto:wangfengcsu@qq.com)** — 价格/折扣信息更新 (#692)
+- **[zichen0116](https://github.com/zichen0116)** — CODE_OF_CONDUCT.md (#686)
+- **[dfwqdyl-ui](https://github.com/dfwqdyl-ui)** — 模型 ID 大小写兼容性报告 (#729)
+- **[Oliver-ZPLiu](https://github.com/Oliver-ZPLiu)** — `working...` 卡死状态 Bug 报告和 Windows 剪贴板兜底修复 (#738, #850)
+- **[reidliu41](https://github.com/reidliu41)** — 退出后的恢复提示、工作区信任持久化、Ollama provider 支持、思考块流式终结修复、审批流程简化、模型选择器 Esc 修复、用户消息高亮、provider 选择器滚动、`/new` 会话命令 (#863, #870, #921, #1078, #2143, #2056, #1995, #2241, #2235)
+- **[xieshutao](https://github.com/xieshutao)** — 纯 Markdown skill 兜底解析 (#869)
+- **[GK012](https://github.com/GK012)** — npm wrapper 的 `--version` 兜底 (#885)
+- **[y0sif](https://github.com/y0sif)** — 直接子智能体完成后唤醒父级 turn loop (#901)
+- **[mac119](https://github.com/mac119)** 和 **[leo119](https://github.com/leo119)** — `codewhale update` 命令文档 (#838, #917)
+- **[dumbjack](https://github.com/dumbjack)** / **浩淼的mac** — shell 命令空字节安全加固 (#706, #918)
+- **macworkers** — fork 完成后显示新 session id (#600, #919)
+- **zero** 和 **[zerx-lab](https://github.com/zerx-lab)** — 通知条件配置和更完整的 OSC 9 通知正文 (#820, #920)
+- **[chnjames](https://github.com/chnjames)** — @mention 补全缓存、配置恢复优化，以及 Windows UTF-8 shell 输出修复 (#849, #927, #982, #1018)
+- **[angziii](https://github.com/angziii)** — 配置安全、异步清理、Docker 加固和命令安全修复 (#822, #824, #827, #831, #833, #835, #837)
+- **[elowen53](https://github.com/elowen53)** — UTF-8 解码和确定性测试覆盖 (#825, #840)
+- **[wdw8276](https://github.com/wdw8276)** — 用于自定义 session 标题的 `/rename` 命令 (#836)
+- **[banqii](https://github.com/banqii)** — `.cursor/skills` 发现路径支持 (#817)
+- **[junskyeed](https://github.com/junskyeed)** — API 请求动态 `max_tokens` 计算 (#826)
+- **Hafeez Pizofreude** — `fetch_url` 的 SSRF 保护和 Star History 图表
+- **Unic (YuniqueUnic)** — 基于 schema 的配置 UI（TUI + web）
+- **Jason** — SSRF 安全加固
+- **[axobase001](https://github.com/axobase001)** — 快照孤儿文件清理、npm 安装守卫、会话遥测修复、模型作用域缓存清理、符号链接技能支持，以及 npm 镜像逃生路径指引 (#975, #1032, #1047, #1049, #1052, #1019, #1051, #1056)
+- **[MengZ-super](https://github.com/MengZ-super)** — `/theme` 命令基础和 SSE gzip/brotli 解压支持 (#1057, #1061)
+- **[DI-HUO-MING-YI](https://github.com/DI-HUO-MING-YI)** — Plan 模式只读沙箱安全修复 (#1077)
+- **[bevis-wong](https://github.com/bevis-wong)** — 粘贴-回车自动提交问题的精确复现 (#1073)
+- **[Duducoco](https://github.com/Duducoco)** 和 **[AlphaGogoo](https://github.com/AlphaGogoo)** — 技能斜杠菜单和 `/skills` 覆盖范围修复 (#1068, #1083)
+- **[ArronAI007](https://github.com/ArronAI007)** — macOS Terminal.app 和 ConHost 窗口大小调整残留修复 (#993)
+- **[THINKER-ONLY](https://github.com/THINKER-ONLY)** — OpenRouter 和自定义端点模型 ID 保留 (#1066)
+- **[Jefsky](https://github.com/Jefsky)** — `deepseek-cn` 官方端点默认值 (#1079, #1084)
+- **[wlon](https://github.com/wlon)** — NVIDIA NIM provider API key 优先级诊断 (#1081)
+- **[donglovejava](https://github.com/donglovejava)** — paste @file 整合、CJK panic 修复、用户反馈、RLM 路由、edit_file 重试 (#2154–#2168)
+- **[encyc](https://github.com/encyc)** — session token 分解显示和 `/status` (#2152)
+- **[saieswar237](https://github.com/saieswar237)** — 审查流程文档 (#2178)
+- **[sximelon](https://github.com/sximelon)** — paste Enter 抑制、键盘处理提取 (#2174, #2042)
+- **[nanookclaw](https://github.com/nanookclaw)** — search provider 显示在 doctor (#2135)
+- **[Sskift](https://github.com/Sskift)** — CLI 默认环境变量覆盖防止 (#2119)
+- **[xin1104](https://github.com/xin1104)** — Homebrew codewhale 二进制安装 (#2105)
+- **[mrluanma](https://github.com/mrluanma)** — Metaso 搜索提供商 (#2059)
+- **[Lellansin](https://github.com/Lellansin)** — 主目录下跳过配置合并 (#2055)
+- **[zhuangbiaowei](https://github.com/zhuangbiaowei)** — 更新发布渠道 (#2145)
+- **[Fire-dtx](https://github.com/Fire-dtx)** — 并发子代理死锁修复 (#1856)
+- **[imkingjh999](https://github.com/imkingjh999)** — 输入框文本选择与复制/剪切 (#2228)
+- **[harvey2011888](https://github.com/harvey2011888)** — 循环守卫停止状态修复 (#1859)
+- **[victorcheng2333](https://github.com/victorcheng2333)** — DEEPSEEK_YOLO 环境变量合并修复 (#1870)
+- **[IIzzaya](https://github.com/IIzzaya)** — [✓] 完成标记 (#1935)
+- **[PurplePulse](https://github.com/PurplePulse)** — macOS 引导布局优化 (#1837)
+- **[cyq1017](https://github.com/cyq1017)** — /config 视图显示 base URL (#1967)
+- **[knqiufan](https://github.com/knqiufan)** — 复制文本去除自动换行符 (#1906)
+- **[Colorful-glassblock](https://github.com/Colorful-glassblock)** — DeepSeek V4 Pro 定价永久化 (#1937)
+- **[hongqitai](https://github.com/hongqitai)** — Clippy 警告修复 (#2237)
+- **[EmiyaKiritsugu3](https://github.com/EmiyaKiritsugu3)** — DEEPSEEK.md 项目上下文 (#1852)
+- **[HUQIANTAO](https://github.com/HUQIANTAO)** — 小米 MiMo 提供商支持 (#2240)
+- **[mvanhorn](https://github.com/mvanhorn)** — 全局 AGENTS.md 厂商中立回退 (#2156)
 
 ---
 

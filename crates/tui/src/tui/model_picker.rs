@@ -29,6 +29,24 @@ use crate::tui::views::{
 /// Thinking-effort rows shown for DeepSeek-style providers, in the order
 /// DeepSeek behaviorally distinguishes them.
 const DEFAULT_PICKER_EFFORTS: &[ReasoningEffort] = &[
+/// Models the picker exposes by default. Kept short on purpose — power
+/// users can still type `/model <id>` for anything else.
+const PICKER_MODELS: &[(&str, &str)] = &[
+    ("auto", "select per turn"),
+    ("deepseek-v4-pro", "flagship"),
+    ("deepseek-v4-flash", "fast / cheap"),
+];
+
+/// Models for Xiaomi MiMo provider.
+const PICKER_MODELS_XIAOMI: &[(&str, &str)] = &[
+    ("auto", "select per turn"),
+    ("mimo-v2.5-pro", "reasoning flagship"),
+    ("mimo-v2.5", "omni model"),
+];
+
+/// Thinking-effort rows shown in the picker, in the order DeepSeek
+/// behaviorally distinguishes them.
+const PICKER_EFFORTS: &[ReasoningEffort] = &[
     ReasoningEffort::Auto,
     ReasoningEffort::Off,
     ReasoningEffort::High,
@@ -41,6 +59,9 @@ const CODEX_PICKER_EFFORTS: &[ReasoningEffort] = &[
     ReasoningEffort::Max,
 ];
 const AUTO_MODEL_PICKER_EFFORTS: &[ReasoningEffort] = &[ReasoningEffort::Auto];
+
+/// Thinking-effort rows for MiMo — only supports enabled/disabled.
+const PICKER_EFFORTS_MIMO: &[ReasoningEffort] = &[ReasoningEffort::Off, ReasoningEffort::High];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Pane {
@@ -80,11 +101,27 @@ struct ModelPickerRow {
     id: String,
     provider: Option<ApiProvider>,
     hint: String,
+    /// Provider-specific model list to show in the picker.
+    provider_models: &'static [(&'static str, &'static str)],
+    /// Provider-specific thinking effort list.
+    provider_efforts: &'static [ReasoningEffort],
 }
 
 impl ModelPickerView {
     #[must_use]
     pub fn new(app: &App, config: &Config) -> Self {
+    pub fn new(app: &App) -> Self {
+        let is_xiaomi = matches!(app.api_provider, crate::config::ApiProvider::Xiaomi);
+        let provider_models: &'static [(&'static str, &'static str)] = match app.api_provider {
+            crate::config::ApiProvider::Xiaomi => PICKER_MODELS_XIAOMI,
+            p if crate::config::provider_passes_model_through(p) => &[("auto", "select per turn")],
+            _ => PICKER_MODELS,
+        };
+        let provider_efforts: &'static [ReasoningEffort] = if is_xiaomi {
+            PICKER_EFFORTS_MIMO
+        } else {
+            PICKER_EFFORTS
+        };
         let initial_model = if app.auto_model {
             "auto".to_string()
         } else {
@@ -96,6 +133,8 @@ impl ModelPickerView {
             row.id == initial_model
                 && (row.provider.is_none() || row.provider == Some(app.api_provider))
         });
+        let visible_models: Vec<&str> = provider_models.iter().map(|(id, _)| *id).collect();
+        let mut selected_model_idx = visible_models.iter().position(|id| *id == initial_model);
         let show_custom_model_row = selected_model_idx.is_none();
         if show_custom_model_row {
             // The custom row is conceptually appended right after every row
@@ -118,6 +157,21 @@ impl ModelPickerView {
             .iter()
             .position(|e| *e == normalized)
             .unwrap_or_else(|| default_picker_effort_idx(app.api_provider, app.auto_model));
+        // Map low/medium → high, xhigh → max for picker purposes.
+        let normalized = match initial_effort {
+            ReasoningEffort::Low | ReasoningEffort::Medium => ReasoningEffort::High,
+            other => other,
+        };
+        let selected_effort_idx = provider_efforts
+            .iter()
+            .position(|e| {
+                if is_xiaomi && normalized == ReasoningEffort::Max {
+                    *e == ReasoningEffort::High
+                } else {
+                    *e == normalized
+                }
+            })
+            .unwrap_or(0); // default to first effort if unknown
 
         Self {
             initial_model,
@@ -158,6 +212,13 @@ impl ModelPickerView {
                 }
             })
             .collect()
+            provider_models,
+            provider_efforts,
+        }
+    }
+
+    fn visible_model_ids(&self) -> Vec<&'static str> {
+        self.provider_models.iter().map(|(id, _)| *id).collect()
     }
 
     fn model_row_count(&self) -> usize {
@@ -287,6 +348,7 @@ impl ModelPickerView {
             .iter()
             .position(|candidate| *candidate == normalized)
             .unwrap_or_else(|| default_picker_effort_idx(provider, model_is_auto));
+        self.provider_efforts[self.selected_effort_idx]
     }
 
     fn move_up(&mut self) -> bool {
@@ -322,6 +384,7 @@ impl ModelPickerView {
             }
             Pane::Effort => {
                 let max = self.current_efforts().len().saturating_sub(1);
+                let max = self.provider_efforts.len().saturating_sub(1);
                 if self.selected_effort_idx < max {
                     self.selected_effort_idx += 1;
                     return true;
@@ -891,6 +954,21 @@ impl ModelPickerView {
 
         let content = render_modal_footer(
             inner,
+        let columns = Layout::default()
+            .direction(Direction::Horizontal)
+            .constraints([Constraint::Percentage(60), Constraint::Percentage(40)])
+            .split(inner);
+
+        let mut model_rows: Vec<(String, String)> = self
+            .provider_models
+            .iter()
+            .map(|(id, hint)| ((*id).to_string(), (*hint).to_string()))
+            .collect();
+        if self.show_custom_model_row {
+            model_rows.push((self.initial_model.clone(), "current (custom)".to_string()));
+        }
+        self.render_pane(
+            columns[0],
             buf,
             &[
                 ActionHint::new("↑↓", "move"),
@@ -946,6 +1024,8 @@ impl ModelPickerView {
             .selected_effort_idx
             .min(current_efforts.len().saturating_sub(1));
         let effort_rows: Vec<(String, String)> = current_efforts
+        let effort_rows: Vec<(String, String)> = self
+            .provider_efforts
             .iter()
             .map(|effort| {
                 let label = effort

@@ -2637,6 +2637,12 @@ impl RuntimeThreadManager {
             verbosity: cfg.verbosity.clone(),
             workspace_follow_symlinks: settings.workspace_follow_symlinks,
             exec_policy_engine: cfg.exec_policy_engine.clone(),
+            workshop: self.config.workshop.clone(),
+            search_provider: self.config.search_provider(),
+            search_api_key: self.config.search.as_ref().and_then(|s| s.api_key.clone()),
+            tools_always_load: self.config.tools_always_load(),
+            verification_enabled: true,
+            verification_max_retries: 2,
         };
 
         let engine = spawn_engine(engine_cfg, &cfg);

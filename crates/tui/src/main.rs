@@ -2525,9 +2525,76 @@ fn run_setup_status(config: &Config, workspace: &Path) -> Result<()> {
             let env_var = provider_env_vars_label(provider);
             let login_hint = provider_auth_hint(provider);
             let table_key = provider_config_table_key(provider);
+            let (env_var, login_hint) = match config.api_provider() {
+                crate::config::ApiProvider::NvidiaNim => (
+                    "NVIDIA_API_KEY",
+                    "codewhale auth set --provider nvidia-nim --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Openai => (
+                    "OPENAI_API_KEY",
+                    "codewhale auth set --provider openai --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Atlascloud => (
+                    "ATLASCLOUD_API_KEY",
+                    "codewhale auth set --provider atlascloud --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::WanjieArk => (
+                    "WANJIE_ARK_API_KEY",
+                    "codewhale auth set --provider wanjie-ark --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Openrouter => (
+                    "OPENROUTER_API_KEY",
+                    "codewhale auth set --provider openrouter --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Novita => (
+                    "NOVITA_API_KEY",
+                    "codewhale auth set --provider novita --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Fireworks => (
+                    "FIREWORKS_API_KEY",
+                    "codewhale auth set --provider fireworks --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Moonshot => (
+                    "MOONSHOT_API_KEY/KIMI_API_KEY",
+                    "codewhale auth set --provider moonshot --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Sglang => (
+                    "SGLANG_API_KEY",
+                    "codewhale auth set --provider sglang --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Vllm => (
+                    "VLLM_API_KEY",
+                    "codewhale auth set --provider vllm --api-key \"...\"",
+                ),
+                crate::config::ApiProvider::Ollama => {
+                    ("OLLAMA_API_KEY", "codewhale auth set --provider ollama")
+                }
+                crate::config::ApiProvider::Xiaomi => {
+                    ("MIMO_API_KEY", "codewhale auth set --provider xiaomi")
+                }
+                crate::config::ApiProvider::Deepseek | crate::config::ApiProvider::DeepseekCN => {
+                    ("DEEPSEEK_API_KEY", "codewhale auth set --provider deepseek")
+                }
+            };
             println!(
                 "  {} api_key: missing  (set {env_var} or `[providers.{table_key}].api_key` in ~/.codewhale/config.toml; or run `{login_hint}`)",
                 "✗".truecolor(red_r, red_g, red_b),
+                match config.api_provider() {
+                    crate::config::ApiProvider::NvidiaNim => "nvidia_nim",
+                    crate::config::ApiProvider::Openai => "openai",
+                    crate::config::ApiProvider::Atlascloud => "atlascloud",
+                    crate::config::ApiProvider::WanjieArk => "wanjie_ark",
+                    crate::config::ApiProvider::Openrouter => "openrouter",
+                    crate::config::ApiProvider::Novita => "novita",
+                    crate::config::ApiProvider::Fireworks => "fireworks",
+                    crate::config::ApiProvider::Moonshot => "moonshot",
+                    crate::config::ApiProvider::Sglang => "sglang",
+                    crate::config::ApiProvider::Vllm => "vllm",
+                    crate::config::ApiProvider::Ollama => "ollama",
+                    crate::config::ApiProvider::Xiaomi => "xiaomi",
+                    crate::config::ApiProvider::Deepseek
+                    | crate::config::ApiProvider::DeepseekCN => "deepseek",
+                }
             );
         }
     }
@@ -2838,6 +2905,79 @@ async fn run_doctor(config: &Config, workspace: &Path, config_path_override: Opt
         let slot = provider.as_str();
         let in_env = provider.env_vars().iter().any(|var| {
             std::env::var(var)
+    for (provider, slot, env_names) in [
+        (
+            crate::config::ApiProvider::Deepseek,
+            "deepseek",
+            &["DEEPSEEK_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::NvidiaNim,
+            "nvidia-nim",
+            &["NVIDIA_API_KEY", "NVIDIA_NIM_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Openai,
+            "openai",
+            &["OPENAI_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Atlascloud,
+            "atlascloud",
+            &["ATLASCLOUD_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::WanjieArk,
+            "wanjie-ark",
+            &[
+                "WANJIE_ARK_API_KEY",
+                "WANJIE_API_KEY",
+                "WANJIE_MAAS_API_KEY",
+            ][..],
+        ),
+        (
+            crate::config::ApiProvider::Openrouter,
+            "openrouter",
+            &["OPENROUTER_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Novita,
+            "novita",
+            &["NOVITA_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Fireworks,
+            "fireworks",
+            &["FIREWORKS_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Moonshot,
+            "moonshot",
+            &["MOONSHOT_API_KEY", "KIMI_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Sglang,
+            "sglang",
+            &["SGLANG_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Vllm,
+            "vllm",
+            &["VLLM_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Ollama,
+            "ollama",
+            &["OLLAMA_API_KEY"][..],
+        ),
+        (
+            crate::config::ApiProvider::Xiaomi,
+            "xiaomi",
+            &["MIMO_API_KEY"][..],
+        ),
+    ] {
+        let in_env = env_names.iter().any(|n| {
+            std::env::var(n)
                 .ok()
                 .filter(|v| !v.trim().is_empty())
                 .is_some()
@@ -5052,6 +5192,7 @@ async fn test_api_connectivity(config: &Config) -> Result<()> {
         stream: Some(false),
         temperature: None,
         top_p: None,
+        response_format: None,
     };
 
     // Use tokio timeout to catch hanging requests
@@ -5386,6 +5527,7 @@ Provide findings ordered by severity with file references, then open questions, 
         stream: Some(false),
         temperature: Some(0.2),
         top_p: Some(0.9),
+        response_format: None,
     };
 
     let response = client.create_message(request).await?;
@@ -7159,6 +7301,7 @@ async fn run_one_shot(config: &Config, model: &str, prompt: &str) -> Result<()> 
         stream: Some(false),
         temperature: None,
         top_p: None,
+        response_format: None,
     };
 
     let response = client.create_message(request).await?;
@@ -7204,6 +7347,7 @@ async fn run_one_shot_json(config: &Config, model: &str, prompt: &str) -> Result
         stream: Some(false),
         temperature: Some(0.2),
         top_p: Some(0.9),
+        response_format: None,
     };
 
     let response = client.create_message(request).await?;
@@ -7635,6 +7779,11 @@ async fn run_exec_agent(
         verbosity: execution_config.verbosity.clone(),
         workspace_follow_symlinks: settings.workspace_follow_symlinks,
         exec_policy_engine: execution_config.exec_policy_engine.clone(),
+        search_provider: config.search_provider(),
+        search_api_key: config.search.as_ref().and_then(|s| s.api_key.clone()),
+        tools_always_load: config.tools_always_load(),
+        verification_enabled: true,
+        verification_max_retries: 2,
     };
 
     let engine_handle = spawn_engine(engine_config, &execution_config);

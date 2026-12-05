@@ -38,6 +38,9 @@ pub(super) fn is_tool_search_tool(name: &str) -> bool {
     )
 }
 
+// Kept as documentation of the original core tool set. No longer drives
+// deferral policy since all native tools are loaded upfront (v0.8.47).
+#[allow(dead_code)]
 pub(super) const DEFAULT_ACTIVE_NATIVE_TOOLS: &[&str] = &[
     "agent",
     "apply_patch",
@@ -110,6 +113,17 @@ pub(super) fn should_default_defer_tool(name: &str, always_load: &HashSet<String
     !DEFAULT_ACTIVE_NATIVE_TOOLS
         .iter()
         .any(|core_tool| core_tool == &name)
+pub(super) fn should_default_defer_tool(
+    _name: &str,
+    _mode: AppMode,
+    _always_load: &HashSet<String>,
+) -> bool {
+    // All native tools are loaded upfront — no deferred loading.
+    // The tool_search discovery tools remain registered so the model
+    // can still search the catalog (useful for MCP tools and tool
+    // discovery in general), but native tools no longer require a
+    // search step to become available.
+    false
 }
 
 pub(super) fn apply_native_tool_deferral(catalog: &mut [Tool], always_load: &HashSet<String>) {

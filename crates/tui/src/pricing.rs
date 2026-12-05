@@ -9,6 +9,7 @@
 use chrono::TimeZone;
 use chrono::{DateTime, Utc};
 use codewhale_config::pricing::TokenUsage;
+use chrono::{DateTime, Utc};
 
 use crate::config::ApiProvider;
 use crate::models::Usage;
@@ -108,6 +109,7 @@ struct CurrencyPricing {
 struct ModelPricing {
     usd: CurrencyPricing,
     cny: Option<CurrencyPricing>,
+    cny: CurrencyPricing,
 }
 
 /// Look up pricing for a model name.
@@ -140,6 +142,20 @@ fn pricing_for_model_at(model: &str, _now: DateTime<Utc>) -> Option<ModelPricing
         } else {
             Some(deepseek_v4_flash_pricing())
         }
+    if lower.contains("v4-pro") || lower.contains("v4pro") {
+        // DeepSeek lists these as a permanent 75% discount.
+        Some(ModelPricing {
+            usd: CurrencyPricing {
+                input_cache_hit_per_million: 0.003625,
+                input_cache_miss_per_million: 0.435,
+                output_per_million: 0.87,
+            },
+            cny: CurrencyPricing {
+                input_cache_hit_per_million: 0.025,
+                input_cache_miss_per_million: 3.0,
+                output_per_million: 6.0,
+            },
+        })
     } else {
         None
     }
@@ -426,6 +442,7 @@ pub fn format_cost_estimate(estimate: CostEstimate, currency: CostCurrency) -> S
 mod tests {
     use super::*;
     use std::collections::BTreeMap;
+    use chrono::TimeZone;
 
     #[test]
     fn nvidia_nim_deepseek_model_does_not_use_deepseek_platform_pricing() {
@@ -581,6 +598,10 @@ mod tests {
             .single()
             .unwrap();
         let pricing = pricing_for_model_at("deepseek-v4-pro", before_expiry).unwrap();
+    fn v4_pro_always_uses_permanent_discount() {
+        // Discount is now permanent, should apply at any time.
+        let now = Utc::now();
+        let pricing = pricing_for_model_at("deepseek-v4-pro", now).unwrap();
 
         assert_eq!(pricing.usd.input_cache_hit_per_million, 0.003625);
         assert_eq!(pricing.usd.input_cache_miss_per_million, 0.435);
@@ -611,10 +632,33 @@ mod tests {
         // not drift back to the original higher launch rates.
         let after_old_expiry = Utc.with_ymd_and_hms(2026, 5, 6, 0, 0, 0).single().unwrap();
         let pricing = pricing_for_model_at("deepseek-v4-pro", after_old_expiry).unwrap();
+    fn v4_pro_discount_does_not_revert_to_base_rates_in_future() {
+        // Permanent discount should still apply far in the future.
+        let far_future = Utc.with_ymd_and_hms(2030, 1, 1, 0, 0, 0).single().unwrap();
+        let pricing = pricing_for_model_at("deepseek-v4-pro", far_future).unwrap();
 
         assert_eq!(pricing.usd.input_cache_hit_per_million, 0.003625);
         assert_eq!(pricing.usd.input_cache_miss_per_million, 0.435);
         assert_eq!(pricing.usd.output_per_million, 0.87);
+        assert_eq!(pricing.cny.input_cache_hit_per_million, 0.025);
+        assert_eq!(pricing.cny.input_cache_miss_per_million, 3.0);
+        assert_eq!(pricing.cny.output_per_million, 6.0);
+    }
+
+    #[test]
+    fn v4_pro_permanent_discount_applies_consistently() {
+        // Permanent discount applies at various points in time.
+        let dates = [
+            Utc.with_ymd_and_hms(2026, 5, 6, 0, 0, 0).single().unwrap(),
+            Utc.with_ymd_and_hms(2026, 6, 1, 0, 0, 0).single().unwrap(),
+            Utc.with_ymd_and_hms(2027, 1, 1, 0, 0, 0).single().unwrap(),
+        ];
+        for date in dates {
+            let pricing = pricing_for_model_at("deepseek-v4-pro", date).unwrap();
+            assert_eq!(pricing.cny.input_cache_hit_per_million, 0.025);
+            assert_eq!(pricing.cny.input_cache_miss_per_million, 3.0);
+            assert_eq!(pricing.cny.output_per_million, 6.0);
+        }
     }
 
     #[test]

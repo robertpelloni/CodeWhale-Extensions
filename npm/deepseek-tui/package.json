@@ -3,6 +3,9 @@
   "version": "0.8.49",
   "private": true,
   "description": "Deprecated legacy package name. Install `codewhale` instead; this package is not republished.",
+=======
+  "version": "0.8.47",
+  "description": "Legacy compatibility package. Renamed to `codewhale`; run `npm install -g codewhale` for new installs.",
   "author": "Hmbown",
   "license": "MIT",
   "funding": [

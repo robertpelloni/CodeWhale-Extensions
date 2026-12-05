@@ -309,6 +309,7 @@ impl SeamManager {
             stream: Some(false),
             temperature: Some(0.1),
             top_p: None,
+            response_format: None,
         };
 
         let response = self.flash_client.create_message(request).await?;
@@ -350,6 +351,83 @@ impl SeamManager {
             model = self.config.seam_model,
             ts = timestamp.to_rfc3339()
         ))
+    }
+
+    /// Produce a cycle briefing using Flash. Unlike the current
+    /// `produce_briefing` in cycle_manager.rs (which uses the main model),
+    /// this consumes existing `<archived_context>` blocks as input rather
+    /// than scanning raw history.
+    pub async fn produce_flash_briefing(
+        &self,
+        existing_seams: &[String],
+        structured_state: Option<&str>,
+    ) -> Result<String> {
+        let mut input = String::from(
+            "## Briefing Request\n\n\
+             Produce a <carry_forward> block summarizing the session state. \
+             Include: decisions made + why, constraints discovered, \
+             hypotheses being tested, approaches that failed, open questions. \
+             Do NOT include tool output bytes, file contents, or step-by-step recaps.\n\n",
+        );
+
+        if let Some(state) = structured_state {
+            let _ = write!(input, "## Structured State\n\n{state}\n\n");
+        }
+
+        if !existing_seams.is_empty() {
+            input.push_str("## Prior Context Summaries\n\n");
+            for (i, seam) in existing_seams.iter().enumerate() {
+                let _ = write!(input, "### Seam {}\n{seam}\n\n", i + 1);
+            }
+        } else {
+            input.push_str(
+                "No prior context summaries available. Produce a brief carry-forward \
+                 from the structured state alone.\n",
+            );
+        }
+
+        let request = MessageRequest {
+            model: self.config.seam_model.clone(),
+            messages: vec![Message {
+                role: "user".to_string(),
+                content: vec![ContentBlock::Text {
+                    text: input,
+                    cache_control: None,
+                }],
+            }],
+            max_tokens: 4_096,
+            system: Some(SystemPrompt::Blocks(vec![SystemBlock {
+                block_type: "text".to_string(),
+                text: crate::cycle_manager::CYCLE_HANDOFF_TEMPLATE.to_string(),
+                cache_control: None,
+            }])),
+            tools: None,
+            tool_choice: None,
+            metadata: None,
+            thinking: None,
+            reasoning_effort: None,
+            stream: Some(false),
+            temperature: Some(0.2),
+            top_p: None,
+            response_format: None,
+        };
+
+        let response = self.flash_client.create_message(request).await?;
+        // Seam recompaction calls are billed; route through the
+        // side-channel (#526) so the footer total matches the
+        // DeepSeek website.
+        crate::cost_status::report(&response.model, &response.usage);
+        let raw = response
+            .content
+            .iter()
+            .filter_map(|block| match block {
+                ContentBlock::Text { text, .. } => Some(text.as_str()),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+
+        Ok(crate::cycle_manager::extract_carry_forward(&raw))
     }
 
     /// Internal: summarize a slice of messages using Flash.
@@ -430,6 +508,7 @@ impl SeamManager {
             stream: Some(false),
             temperature: Some(0.1),
             top_p: None,
+            response_format: None,
         };
 
         let response = self.flash_client.create_message(request).await?;

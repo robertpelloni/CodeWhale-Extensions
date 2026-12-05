@@ -90,6 +90,10 @@ pub struct Session {
     /// [`Session::replace_messages`], and at other mutation sites in
     /// `core/engine.rs`.
     pub messages_revision: u64,
+    /// Verification records for every side-effect tool call in this session.
+    /// Bounded: max 200 entries; older entries are pruned on push.
+    /// Survives compaction as durable evidence.
+    pub verification_ledger: Vec<crate::core::engine::verify::VerifyRecord>,
 }
 
 /// Cumulative usage statistics for a session.
@@ -164,6 +168,7 @@ impl Session {
             prefix_stability: None,
             frozen_prefix: None,
             messages_revision: 0,
+            verification_ledger: Vec::new(),
         }
     }
 

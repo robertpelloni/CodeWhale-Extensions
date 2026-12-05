@@ -9,4 +9,6 @@ description = "Execution policy and approval model for CodeWhale"
 [dependencies]
 anyhow.workspace = true
 codewhale-protocol = { path = "../protocol", version = "0.8.66" }
+=======
+codewhale-protocol = { path = "../protocol", version = "0.8.47" }
 serde.workspace = true

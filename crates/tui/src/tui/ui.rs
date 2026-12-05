@@ -1434,6 +1434,8 @@ fn build_engine_config(app: &App, config: &Config) -> EngineConfig {
         tools: config.tools.clone(),
         workspace_follow_symlinks: app.workspace_follow_symlinks,
         exec_policy_engine: config.exec_policy_engine.clone(),
+        verification_enabled: true,
+        verification_max_retries: 2,
     }
 }
 
@@ -5444,6 +5446,7 @@ async fn run_cache_warmup(app: &App, config: &Config) -> Result<(Usage, String, 
         stream: None,
         temperature: None,
         top_p: None,
+        response_format: None,
     };
     let warmup = build_cache_warmup_request(&request);
     let inspection = inspect_prompt_for_request(&warmup);
@@ -7417,6 +7420,32 @@ async fn switch_provider(
     let resolved_endpoint = resolved_route.candidate.endpoint.base_url.clone();
     let next_config = resolved_route.config;
     let new_model = resolved_route.model;
+    config.provider = Some(target.as_str().to_string());
+    if matches!(target, ApiProvider::NvidiaNim)
+        && config
+            .base_url
+            .as_deref()
+            .map(|base| !base.contains("integrate.api.nvidia.com"))
+            .unwrap_or(true)
+    {
+        config.base_url = Some(DEFAULT_NVIDIA_NIM_BASE_URL.to_string());
+    }
+    if matches!(target, ApiProvider::Deepseek)
+        && config
+            .base_url
+            .as_deref()
+            .map(|base| base.contains("integrate.api.nvidia.com"))
+            .unwrap_or(false)
+    {
+        config.base_url = None;
+    }
+    if let Some(ref model) = model_override {
+        config.default_text_model = Some(model.clone());
+    } else if target != previous_provider {
+        // Switching to a different provider without an explicit model choice:
+        // clear the old model so the new provider's default is used.
+        config.default_text_model = None;
+    }
 
     if let Err(err) = DeepSeekClient::from_candidate(&next_config, &resolved_route.candidate) {
         app.pending_provider_switch = None;
@@ -7843,6 +7872,31 @@ async fn apply_command_result(
                                 config.api_provider().display_name()
                             ),
                         });
+                if crate::config::provider_passes_model_through(config.api_provider())
+                    && !matches!(config.api_provider(), crate::config::ApiProvider::Xiaomi)
+                {
+                    app.add_message(HistoryCell::System {
+                        content: format!(
+                            "/models is not supported by the {} provider.",
+                            config.api_provider().display_name()
+                        ),
+                    });
+                } else {
+                    app.status_message = Some("Fetching models...".to_string());
+                    match fetch_available_models(config).await {
+                        Ok(models) => {
+                            app.add_message(HistoryCell::System {
+                                content: format_helpers::available_models_message(
+                                    &app.model, &models,
+                                ),
+                            });
+                            app.status_message = Some(format!("Found {} model(s)", models.len()));
+                        }
+                        Err(error) => {
+                            app.add_message(HistoryCell::System {
+                                content: format!("Failed to fetch models: {error}"),
+                            });
+                        }
                     }
                 }
             }
@@ -9162,6 +9216,7 @@ fn render(f: &mut Frame, app: &mut App, config: &Config) {
             crate::config::ApiProvider::Minimax => Some("MiniMax"),
             crate::config::ApiProvider::Sakana => Some("Sakana"),
             crate::config::ApiProvider::Custom => Some("Custom"),
+            crate::config::ApiProvider::Xiaomi => Some("MiMo"),
         };
         let status_indicator_started_at = if app.low_motion {
             None
@@ -9360,6 +9415,11 @@ fn render(f: &mut Frame, app: &mut App, config: &Config) {
                                         .fg(palette::TEXT_PRIMARY),
                                 ),
                         );
+                    let tooltip = ratatui::widgets::Paragraph::new(tooltip_text.as_str()).style(
+                        Style::default()
+                            .bg(palette::STATUS_WARNING)
+                            .fg(palette::DEEPSEEK_INK),
+                    );
                     f.render_widget(tooltip, tooltip_area);
                 }
             }
@@ -10824,6 +10884,7 @@ async fn apply_provider_picker_api_key(
             ApiProvider::Stepfun => &mut providers.stepfun,
             ApiProvider::Minimax => &mut providers.minimax,
             ApiProvider::Sakana => &mut providers.sakana,
+            ApiProvider::Xiaomi => &mut providers.xiaomi,
         };
         entry.api_key = Some(api_key);
     }
@@ -10904,6 +10965,7 @@ fn set_provider_auth_mode_in_memory(config: &mut Config, provider: ApiProvider, 
         ApiProvider::Stepfun => &mut providers.stepfun,
         ApiProvider::Minimax => &mut providers.minimax,
         ApiProvider::Sakana => &mut providers.sakana,
+        ApiProvider::Xiaomi => &mut providers.xiaomi,
     };
     entry.auth_mode = Some(auth_mode);
 }

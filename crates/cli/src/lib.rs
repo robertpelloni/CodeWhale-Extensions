@@ -64,6 +64,7 @@ enum ProviderArg {
     Deepinfra,
     #[value(alias = "fugu", alias = "sakana-ai", alias = "sakana_ai")]
     Sakana,
+    Xiaomi,
 }
 
 impl From<ProviderArg> for ProviderKind {
@@ -96,6 +97,7 @@ impl From<ProviderArg> for ProviderKind {
             ProviderArg::Minimax => ProviderKind::Minimax,
             ProviderArg::Deepinfra => ProviderKind::Deepinfra,
             ProviderArg::Sakana => ProviderKind::Sakana,
+            ProviderArg::Xiaomi => ProviderKind::Xiaomi,
         }
     }
 }
@@ -953,6 +955,39 @@ fn provider_slot(provider: ProviderKind) -> &'static str {
     }
 }
 
+        ProviderKind::Deepseek => "deepseek",
+        ProviderKind::NvidiaNim => "nvidia-nim",
+        ProviderKind::Openai => "openai",
+        ProviderKind::Atlascloud => "atlascloud",
+        ProviderKind::WanjieArk => "wanjie-ark",
+        ProviderKind::Openrouter => "openrouter",
+        ProviderKind::Novita => "novita",
+        ProviderKind::Fireworks => "fireworks",
+        ProviderKind::Moonshot => "moonshot",
+        ProviderKind::Sglang => "sglang",
+        ProviderKind::Vllm => "vllm",
+        ProviderKind::Ollama => "ollama",
+        ProviderKind::Xiaomi => "xiaomi",
+    }
+}
+
+/// Provider order used by the `auth list` and `auth status` outputs.
+const PROVIDER_LIST: [ProviderKind; 13] = [
+    ProviderKind::Deepseek,
+    ProviderKind::NvidiaNim,
+    ProviderKind::Openai,
+    ProviderKind::Atlascloud,
+    ProviderKind::WanjieArk,
+    ProviderKind::Openrouter,
+    ProviderKind::Novita,
+    ProviderKind::Fireworks,
+    ProviderKind::Moonshot,
+    ProviderKind::Sglang,
+    ProviderKind::Vllm,
+    ProviderKind::Ollama,
+    ProviderKind::Xiaomi,
+];
+
 #[cfg(test)]
 fn no_keyring_secrets() -> Secrets {
     Secrets::new(std::sync::Arc::new(
@@ -996,6 +1031,25 @@ fn provider_env_set(provider: ProviderKind) -> bool {
 
 fn provider_env_vars(provider: ProviderKind) -> &'static [&'static str] {
     provider.provider().env_vars()
+    match provider {
+        ProviderKind::Deepseek => &["DEEPSEEK_API_KEY"],
+        ProviderKind::Openrouter => &["OPENROUTER_API_KEY"],
+        ProviderKind::Novita => &["NOVITA_API_KEY"],
+        ProviderKind::NvidiaNim => &["NVIDIA_API_KEY", "NVIDIA_NIM_API_KEY", "DEEPSEEK_API_KEY"],
+        ProviderKind::Fireworks => &["FIREWORKS_API_KEY"],
+        ProviderKind::Moonshot => &["MOONSHOT_API_KEY", "KIMI_API_KEY"],
+        ProviderKind::Sglang => &["SGLANG_API_KEY"],
+        ProviderKind::Vllm => &["VLLM_API_KEY"],
+        ProviderKind::Ollama => &["OLLAMA_API_KEY"],
+        ProviderKind::Xiaomi => &["MIMO_API_KEY"],
+        ProviderKind::Openai => &["OPENAI_API_KEY"],
+        ProviderKind::Atlascloud => &["ATLASCLOUD_API_KEY"],
+        ProviderKind::WanjieArk => &[
+            "WANJIE_ARK_API_KEY",
+            "WANJIE_API_KEY",
+            "WANJIE_MAAS_API_KEY",
+        ],
+    }
 }
 
 fn provider_env_value(provider: ProviderKind) -> Option<(&'static str, String)> {
@@ -2190,6 +2244,27 @@ fn build_tui_command(
     let keyring_bridge_provider = resolved_runtime.provider;
     let keyring_bridge_api_key = resolved_runtime.api_key.as_ref();
     let keyring_bridge_source = resolved_runtime.api_key_source;
+    if !matches!(
+        resolved_runtime.provider,
+        ProviderKind::Deepseek
+            | ProviderKind::NvidiaNim
+            | ProviderKind::Openai
+            | ProviderKind::Atlascloud
+            | ProviderKind::WanjieArk
+            | ProviderKind::Openrouter
+            | ProviderKind::Novita
+            | ProviderKind::Fireworks
+            | ProviderKind::Moonshot
+            | ProviderKind::Sglang
+            | ProviderKind::Vllm
+            | ProviderKind::Ollama
+            | ProviderKind::Xiaomi
+    ) {
+        bail!(
+            "The interactive TUI supports DeepSeek, NVIDIA NIM, OpenAI-compatible, AtlasCloud, Wanjie Ark, OpenRouter, Novita, Fireworks, Moonshot/Kimi, SGLang, vLLM, Ollama, and Xiaomi MiMo providers. Remove --provider {} or use `codewhale model ...` for provider registry inspection.",
+            resolved_runtime.provider.as_str()
+        );
+    }
 
     if let Some(provider) = cli.provider.map(ProviderKind::from) {
         cmd.env("DEEPSEEK_PROVIDER", provider.as_str());

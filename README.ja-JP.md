@@ -170,6 +170,38 @@ v0.9.0 は現在の統合レーンです。そこに集まりつつある作業:
 このプロジェクトは、増え続けるコントリビューターのコミュニティの助けで出荷されています。メンテナのルールはシンプルです: 報告も PR も本物のプロジェクト作業です。最終的なパッチを絞り込んだり、遅らせたり、メンテナブランチへ収穫（harvest）することになったとしても、それは変わりません。
 
 個々のコントリビューターへの常に最新のクレジット一覧は、正準の記録である[英語版 README の Thanks セクション](README.md#thanks)を参照してください。
+=======
+- **[merchloubna70-dot](https://github.com/merchloubna70-dot)** — 機能、修正、VS Code 拡張のスキャフォールドにまたがる 28 件の PR (#645–#681)
+- **[WyxBUPT-22](https://github.com/WyxBUPT-22)** — 表、太字／斜体、水平線の Markdown レンダリング (#579)
+- **[loongmiaow-pixel](https://github.com/loongmiaow-pixel)** — Windows と中国向けインストールドキュメント (#578)
+- **[20bytes](https://github.com/20bytes)** — ユーザーメモリのドキュメントとヘルプの磨き込み (#569)
+- **[staryxchen](https://github.com/staryxchen)** — glibc 互換性のプリフライト (#556)
+- **[Vishnu1837](https://github.com/Vishnu1837)** — glibc 互換性の改善 (#565)
+- **[shentoumengxin](https://github.com/shentoumengxin)** — シェル `cwd` の境界バリデーション (#524)
+- **[toi500](https://github.com/toi500)** — Windows 貼り付け修正の報告
+- **[xsstomy](https://github.com/xsstomy)** — ターミナル起動時の再描画報告
+- **[melody0709](https://github.com/melody0709)** — スラッシュ接頭辞の Enter アクティベーション報告
+- **[lloydzhou](https://github.com/lloydzhou)** と **[jeoor](https://github.com/jeoor)** — コンパクションコストの報告
+- **[Agent-Skill-007](https://github.com/Agent-Skill-007)** — README の明瞭化対応 (#685)
+- **[woyxiang](https://github.com/woyxiang)** — Windows Scoop インストールドキュメント (#696)
+- **[wangfeng](mailto:wangfengcsu@qq.com)** — 料金／割引情報の更新 (#692)
+- **[zichen0116](https://github.com/zichen0116)** — CODE_OF_CONDUCT.md (#686)
+- **Hafeez Pizofreude** — `fetch_url` の SSRF 保護と Star History チャート
+- **Unic (YuniqueUnic)** — スキーマ駆動の設定 UI（TUI + Web）
+- **Jason** — SSRF セキュリティの強化
+- **[Fire-dtx](https://github.com/Fire-dtx)** — 並行サブエージェントのデッドロック修正 (#1856)
+- **[imkingjh999](https://github.com/imkingjh999)** — コンポーザーのテキスト選択とコピー／カット (#2228)
+- **[harvey2011888](https://github.com/harvey2011888)** — ループガード停止結果の修正 (#1859)
+- **[victorcheng2333](https://github.com/victorcheng2333)** — DEEPSEEK_YOLO 環境変数マージ修正 (#1870)
+- **[IIzzaya](https://github.com/IIzzaya)** — [✓] 完了マーカー (#1935)
+- **[PurplePulse](https://github.com/PurplePulse)** — macOS オンボーディングレイアウト修正 (#1837)
+- **[cyq1017](https://github.com/cyq1017)** — /config ビューでのベース URL 表示 (#1967)
+- **[knqiufan](https://github.com/knqiufan)** — 文字折り返しなしのトランスクリプトコピー (#1906)
+- **[Colorful-glassblock](https://github.com/Colorful-glassblock)** — DeepSeek V4 Pro 価格の恒久化 (#1937)
+- **[hongqitai](https://github.com/hongqitai)** — Clippy 警告の修正 (#2237)
+- **[EmiyaKiritsugu3](https://github.com/EmiyaKiritsugu3)** — DEEPSEEK.md プロジェクトコンテキスト (#1852)
+- **[HUQIANTAO](https://github.com/HUQIANTAO)** — Xiaomi MiMo プロバイダーサポート (#2240)
+- **[mvanhorn](https://github.com/mvanhorn)** — グローバル AGENTS.md ベンダーニュートラルフォールバック (#2156)
 
 ---
 

@@ -10,6 +10,8 @@ description = "Config schema and precedence model for CodeWhale"
 anyhow.workspace = true
 codewhale-execpolicy = { path = "../execpolicy", version = "0.8.66" }
 codewhale-secrets = { path = "../secrets", version = "0.8.66" }
+=======
+codewhale-secrets = { path = "../secrets", version = "0.8.47" }
 dirs.workspace = true
 libc = "0.2"
 serde.workspace = true

@@ -29,6 +29,11 @@ codewhale-secrets = { path = "../secrets", version = "0.8.66" }
 codewhale-tools = { path = "../tools", version = "0.8.66" }
 codewhale-extension = { path = "../codewhale-extension", version = "0.8.66" }
 codewhale-tn-extension = { path = "../tn-extension", version = "0.8.66" }
+=======
+arboard = "3.4"
+codewhale-config = { path = "../config", version = "0.8.47" }
+codewhale-secrets = { path = "../secrets", version = "0.8.47" }
+codewhale-tools = { path = "../tools", version = "0.8.47" }
 schemaui = { version = "0.12.0", default-features = false, optional = true }
 async-stream = "0.3.6"
 async-trait = "0.1"

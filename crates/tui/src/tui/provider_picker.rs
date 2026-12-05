@@ -1281,6 +1281,21 @@ impl ProviderPickerView {
             CustomProviderField::BaseUrl => &mut self.custom_provider_base_url,
             CustomProviderField::Model => &mut self.custom_provider_model,
             CustomProviderField::ApiKeyEnv => &mut self.custom_provider_api_key_env,
+    fn env_var_for(provider: ApiProvider) -> &'static str {
+        match provider {
+            ApiProvider::Deepseek | ApiProvider::DeepseekCN => "DEEPSEEK_API_KEY",
+            ApiProvider::NvidiaNim => "NVIDIA_API_KEY",
+            ApiProvider::Openai => "OPENAI_API_KEY",
+            ApiProvider::Atlascloud => "ATLASCLOUD_API_KEY",
+            ApiProvider::WanjieArk => "WANJIE_ARK_API_KEY",
+            ApiProvider::Openrouter => "OPENROUTER_API_KEY",
+            ApiProvider::Novita => "NOVITA_API_KEY",
+            ApiProvider::Fireworks => "FIREWORKS_API_KEY",
+            ApiProvider::Moonshot => "MOONSHOT_API_KEY / KIMI_API_KEY",
+            ApiProvider::Sglang => "SGLANG_API_KEY",
+            ApiProvider::Vllm => "VLLM_API_KEY",
+            ApiProvider::Ollama => "OLLAMA_API_KEY",
+            ApiProvider::Xiaomi => "MIMO_API_KEY",
         }
     }
 
@@ -2473,6 +2488,19 @@ mod tests {
                 "medium".to_string(),
                 "high".to_string(),
                 "xhigh".to_string(),
+                "DeepSeek",
+                "NVIDIA NIM",
+                "OpenAI-compatible",
+                "AtlasCloud",
+                "Wanjie Ark",
+                "OpenRouter",
+                "Novita AI",
+                "Fireworks AI",
+                "Moonshot/Kimi",
+                "SGLang",
+                "vLLM",
+                "Ollama",
+                "Xiaomi MiMo"
             ]
         );
         assert_eq!(
@@ -3063,6 +3091,7 @@ mod tests {
         picker.selected_idx = 0;
         picker.handle_key(key(KeyCode::Up));
         assert_eq!(picker.selected_provider(), last);
+        assert_eq!(picker.selected_provider(), ApiProvider::Xiaomi);
 
         picker.handle_key(key(KeyCode::Down));
         assert_eq!(picker.selected_provider(), first);

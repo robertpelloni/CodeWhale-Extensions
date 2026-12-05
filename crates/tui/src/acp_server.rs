@@ -561,6 +561,7 @@ impl AcpServer {
             stream: Some(true),
             temperature: Some(0.2),
             top_p: Some(0.9),
+                response_format: None,
         };
 
         client.create_message_stream(request).await

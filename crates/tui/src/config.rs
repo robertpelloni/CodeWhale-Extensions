@@ -34,6 +34,60 @@ use subagent_limits::{resolve_subagent_api_timeout_secs, resolve_subagent_heartb
 mod models;
 pub use models::*;
 
+pub const DEFAULT_MAX_SUBAGENTS: usize = 10;
+pub const MAX_SUBAGENTS: usize = 20;
+/// Default per-step DeepSeek API timeout for sub-agent requests, in seconds.
+/// Matches the legacy hardcoded value so existing configs keep their old
+/// behavior when `[subagents] api_timeout_secs` is unset (#1806, #1808).
+pub const DEFAULT_SUBAGENT_API_TIMEOUT_SECS: u64 = 120;
+/// Minimum accepted `[subagents] api_timeout_secs`. Anything lower (including
+/// `0`, which would otherwise produce an immediate timeout footgun) clamps
+/// up to this value before the runtime sees it.
+pub const MIN_SUBAGENT_API_TIMEOUT_SECS: u64 = 1;
+/// Maximum accepted `[subagents] api_timeout_secs` (30 minutes). The cap
+/// keeps a misconfigured per-step timeout from masking real model/network
+/// hangs forever.
+pub const MAX_SUBAGENT_API_TIMEOUT_SECS: u64 = 1800;
+pub const DEFAULT_TEXT_MODEL: &str = "deepseek-v4-pro";
+pub const DEFAULT_DEEPSEEK_BASE_URL: &str = "https://api.deepseek.com/beta";
+pub const DEFAULT_NVIDIA_NIM_MODEL: &str = "deepseek-ai/deepseek-v4-pro";
+pub const DEFAULT_NVIDIA_NIM_FLASH_MODEL: &str = "deepseek-ai/deepseek-v4-flash";
+pub const DEFAULT_NVIDIA_NIM_BASE_URL: &str = "https://integrate.api.nvidia.com/v1";
+pub const DEFAULT_OPENAI_MODEL: &str = "deepseek-v4-pro";
+pub const DEFAULT_OPENAI_BASE_URL: &str = "https://api.openai.com/v1";
+pub const DEFAULT_ATLASCLOUD_MODEL: &str = "deepseek-ai/deepseek-v4-flash";
+pub const DEFAULT_ATLASCLOUD_BASE_URL: &str = "https://api.atlascloud.ai/v1";
+pub const DEFAULT_WANJIE_ARK_MODEL: &str = "deepseek-reasoner";
+pub const DEFAULT_WANJIE_ARK_BASE_URL: &str = "https://maas-openapi.wanjiedata.com/api/v1";
+pub const DEFAULT_OPENROUTER_MODEL: &str = "deepseek/deepseek-v4-pro";
+pub const DEFAULT_OPENROUTER_FLASH_MODEL: &str = "deepseek/deepseek-v4-flash";
+pub const DEFAULT_OPENROUTER_BASE_URL: &str = "https://openrouter.ai/api/v1";
+pub const DEFAULT_NOVITA_MODEL: &str = "deepseek/deepseek-v4-pro";
+pub const DEFAULT_NOVITA_FLASH_MODEL: &str = "deepseek/deepseek-v4-flash";
+pub const DEFAULT_NOVITA_BASE_URL: &str = "https://api.novita.ai/v1";
+pub const DEFAULT_FIREWORKS_MODEL: &str = "accounts/fireworks/models/deepseek-v4-pro";
+pub const DEFAULT_FIREWORKS_BASE_URL: &str = "https://api.fireworks.ai/inference/v1";
+pub const DEFAULT_MOONSHOT_MODEL: &str = "kimi-k2.6";
+pub const DEFAULT_MOONSHOT_BASE_URL: &str = "https://api.moonshot.ai/v1";
+pub const DEFAULT_KIMI_CODE_MODEL: &str = "kimi-for-coding";
+pub const DEFAULT_KIMI_CODE_BASE_URL: &str = "https://api.kimi.com/coding/v1";
+pub const DEFAULT_SGLANG_MODEL: &str = "deepseek-ai/DeepSeek-V4-Pro";
+pub const DEFAULT_SGLANG_FLASH_MODEL: &str = "deepseek-ai/DeepSeek-V4-Flash";
+pub const DEFAULT_SGLANG_BASE_URL: &str = "http://localhost:30000/v1";
+pub const DEFAULT_VLLM_MODEL: &str = "deepseek-ai/DeepSeek-V4-Pro";
+pub const DEFAULT_VLLM_FLASH_MODEL: &str = "deepseek-ai/DeepSeek-V4-Flash";
+pub const DEFAULT_VLLM_BASE_URL: &str = "http://localhost:8000/v1";
+pub const DEFAULT_OLLAMA_MODEL: &str = "deepseek-coder:1.3b";
+pub const DEFAULT_OLLAMA_BASE_URL: &str = "http://localhost:11434/v1";
+pub const DEFAULT_XIAOMI_MODEL: &str = "mimo-v2.5-pro";
+pub const DEFAULT_XIAOMI_BASE_URL: &str = "https://token-plan-cn.xiaomimimo.com/v1";
+/// Legacy `deepseek-cn` provider alias.
+///
+/// DeepSeek's official API host is the same worldwide. Keep this alias for
+/// old configs, but route it through the normal beta-enabled DeepSeek default.
+/// Legacy typo hostname `api.deepseeki.com` remains recognized in URL
+/// heuristics for backward compatibility.
+pub const DEFAULT_DEEPSEEKCN_BASE_URL: &str = DEFAULT_DEEPSEEK_BASE_URL;
 const API_KEYRING_SENTINEL: &str = "__KEYRING__";
 pub const DEFAULT_ZAI_PROVIDER_MAX_CONCURRENCY: usize = 3;
 pub const MAX_PROVIDER_REQUEST_CONCURRENCY: usize = 64;
@@ -79,6 +133,7 @@ pub enum ApiProvider {
     /// Completions wire protocol; the concrete endpoint/model/auth come from the
     /// named config table, not from this variant.
     Custom,
+    Xiaomi,
 }
 
 impl ApiProvider {
@@ -107,6 +162,25 @@ impl ApiProvider {
             || trimmed.eq_ignore_ascii_case("deepseek-china")
         {
             return Some(Self::DeepseekCN);
+        match value.trim().to_ascii_lowercase().as_str() {
+            "deepseek" | "deep-seek" => Some(Self::Deepseek),
+            "deepseek-cn" | "deepseek_china" | "deepseekcn" | "deepseek-china" => {
+                Some(Self::DeepseekCN)
+            }
+            "nvidia" | "nvidia-nim" | "nvidia_nim" | "nim" => Some(Self::NvidiaNim),
+            "openai" | "open-ai" => Some(Self::Openai),
+            "atlascloud" | "atlas-cloud" | "atlas_cloud" | "atlas" => Some(Self::Atlascloud),
+            "wanjie" | "wanjie-ark" | "wanjie_ark" | "ark-wanjie" | "ark_wanjie" | "wanjieark"
+            | "wanjie-maas" | "wanjie_maas" | "wanjiemaas" => Some(Self::WanjieArk),
+            "openrouter" | "open_router" => Some(Self::Openrouter),
+            "novita" => Some(Self::Novita),
+            "fireworks" | "fireworks-ai" => Some(Self::Fireworks),
+            "moonshot" | "moonshot-ai" | "kimi" | "kimi-k2" => Some(Self::Moonshot),
+            "sglang" | "sg-lang" => Some(Self::Sglang),
+            "vllm" | "v-llm" => Some(Self::Vllm),
+            "ollama" | "ollama-local" => Some(Self::Ollama),
+            "xiaomi" | "mimo" | "xiaomi-mimo" | "xiaomi_mimo" => Some(Self::Xiaomi),
+            _ => None,
         }
         codewhale_config::ProviderKind::parse(value).map(Self::from_kind)
     }
@@ -116,6 +190,21 @@ impl ApiProvider {
         match self.kind() {
             Some(kind) => kind.as_str(),
             None => "deepseek-cn",
+        match self {
+            Self::Deepseek => "deepseek",
+            Self::DeepseekCN => "deepseek-cn",
+            Self::NvidiaNim => "nvidia-nim",
+            Self::Openai => "openai",
+            Self::Atlascloud => "atlascloud",
+            Self::WanjieArk => "wanjie-ark",
+            Self::Openrouter => "openrouter",
+            Self::Novita => "novita",
+            Self::Fireworks => "fireworks",
+            Self::Moonshot => "moonshot",
+            Self::Sglang => "sglang",
+            Self::Vllm => "vllm",
+            Self::Ollama => "ollama",
+            Self::Xiaomi => "xiaomi",
         }
     }
 
@@ -125,6 +214,21 @@ impl ApiProvider {
         match self.kind() {
             Some(kind) => kind.provider().display_name(),
             None => "DeepSeek (legacy alias)",
+        match self {
+            Self::Deepseek => "DeepSeek",
+            Self::DeepseekCN => "DeepSeek (legacy alias)",
+            Self::NvidiaNim => "NVIDIA NIM",
+            Self::Openai => "OpenAI-compatible",
+            Self::Atlascloud => "AtlasCloud",
+            Self::WanjieArk => "Wanjie Ark",
+            Self::Openrouter => "OpenRouter",
+            Self::Novita => "Novita AI",
+            Self::Fireworks => "Fireworks AI",
+            Self::Moonshot => "Moonshot/Kimi",
+            Self::Sglang => "SGLang",
+            Self::Vllm => "vLLM",
+            Self::Ollama => "Ollama",
+            Self::Xiaomi => "Xiaomi MiMo",
         }
     }
 
@@ -374,6 +478,21 @@ fn subagent_provider_key_matches(key: &str, provider: ApiProvider) -> bool {
                 | "zhipu_glm"
         ),
         _ => false,
+        &[
+            Self::Deepseek,
+            Self::NvidiaNim,
+            Self::Openai,
+            Self::Atlascloud,
+            Self::WanjieArk,
+            Self::Openrouter,
+            Self::Novita,
+            Self::Fireworks,
+            Self::Moonshot,
+            Self::Sglang,
+            Self::Vllm,
+            Self::Ollama,
+            Self::Xiaomi,
+        ]
     }
 }
 
@@ -499,6 +618,27 @@ pub fn provider_capability(provider: ApiProvider, resolved_model: &str) -> Provi
                 .unwrap_or(crate::models::LEGACY_DEEPSEEK_CONTEXT_WINDOW_TOKENS),
             max_output: crate::models::max_output_tokens_for_model(resolved_model).unwrap_or(4096),
             thinking_supported: crate::models::model_supports_reasoning(resolved_model),
+            cache_telemetry_supported: false,
+            request_payload_mode: RequestPayloadMode::ChatCompletions,
+            alias_deprecation: None,
+        };
+    }
+
+    if matches!(provider, ApiProvider::Xiaomi) {
+        let model_lower = resolved_model.to_ascii_lowercase();
+        let is_flash = model_lower.contains("flash");
+        let (context_window, max_output) = if is_flash {
+            (256_000, 64_000)
+        } else {
+            // mimo-v2.5-pro and mimo-v2.5 (omni) both have 1M context
+            (1_000_000, 128_000)
+        };
+        return ProviderCapability {
+            provider,
+            resolved_model: resolved_model.to_string(),
+            context_window,
+            max_output,
+            thinking_supported: true,
             cache_telemetry_supported: false,
             request_payload_mode: RequestPayloadMode::ChatCompletions,
             alias_deprecation: None,
@@ -759,6 +899,41 @@ fn canonical_openrouter_recent_model_id(model: &str) -> Option<&'static str> {
         | "arcee-trinity-large-thinking" => Some(OPENROUTER_ARCEE_TRINITY_LARGE_THINKING_MODEL),
         OPENROUTER_GEMMA_4_31B_MODEL | "gemma-4-31b" | "gemma-4-31b-it" => {
             Some(OPENROUTER_GEMMA_4_31B_MODEL)
+/// Normalize a model selected through the TUI for the active provider.
+///
+/// Official DeepSeek endpoints require bare model IDs. Provider-prefixed
+/// aliases are valid for some compatible backends, but sending them to
+/// DeepSeek's own API causes a 400. Keep the generic normalizer permissive for
+/// config/back-compat, and canonicalize only when the active provider is known.
+///
+/// Preserves the caller's casing when the model is already a recognised
+/// DeepSeek id (e.g. `DeepSeek-V4-Flash` stays as-is). Only rewrites compact
+/// aliases like `deepseek-v4pro` → `deepseek-v4-pro`.
+#[must_use]
+pub fn normalize_model_name_for_provider(provider: ApiProvider, model: &str) -> Option<String> {
+    let trimmed = model.trim();
+    // Xiaomi MiMo models bypass DeepSeek-only normalization — accept any
+    // valid model name including "auto" and custom/fine-tuned models.
+    if matches!(provider, ApiProvider::Xiaomi) {
+        if trimmed
+            .chars()
+            .all(|ch| ch.is_ascii_alphanumeric() || matches!(ch, '-' | '_' | '.' | ':'))
+        {
+            return Some(trimmed.to_string());
+        }
+        return None;
+    }
+    let normalized = normalize_model_name(model)?;
+    if matches!(provider, ApiProvider::Deepseek | ApiProvider::DeepseekCN)
+        && let Some(canonical) = canonical_official_deepseek_model_id(&normalized)
+    {
+        // When the user's input already matches a known model id
+        // case-insensitively, keep their original casing; only rewrite
+        // compact aliases (e.g. v4pro → v4-pro).
+        if canonical.eq_ignore_ascii_case(&normalized)
+            || normalized.to_ascii_lowercase() == canonical
+        {
+            return Some(normalized);
         }
         OPENROUTER_GEMMA_4_26B_A4B_MODEL | "gemma-4-26b-a4b" | "gemma-4-26b-a4b-it" => {
             Some(OPENROUTER_GEMMA_4_26B_A4B_MODEL)
@@ -1160,6 +1335,7 @@ pub fn model_completion_names_for_provider(provider: ApiProvider) -> Vec<&'stati
         // Custom endpoints expose no built-in completion names; the user
         // supplies their own model id (#1519).
         ApiProvider::Custom => Vec::new(),
+        ApiProvider::Xiaomi => vec![DEFAULT_XIAOMI_MODEL, "mimo-v2.5"],
     }
 }
 
@@ -2638,6 +2814,8 @@ fn validate_provider_context_window(name: &str, value: Option<u32>) -> Result<()
         anyhow::bail!("{name}.context_window must be greater than 0");
     }
     Ok(())
+    #[serde(default)]
+    pub xiaomi: ProviderConfig,
 }
 
 #[derive(Debug, Clone, Deserialize, Default)]
@@ -2795,6 +2973,20 @@ impl Config {
         }
         let Ok(table) = provider_config_table_name(provider) else {
             return;
+        let table = match provider {
+            ApiProvider::Openai => "providers.openai",
+            ApiProvider::Atlascloud => "providers.atlascloud",
+            ApiProvider::WanjieArk => "providers.wanjie_ark",
+            ApiProvider::Openrouter => "providers.openrouter",
+            ApiProvider::Novita => "providers.novita",
+            ApiProvider::Fireworks => "providers.fireworks",
+            ApiProvider::Moonshot => "providers.moonshot",
+            ApiProvider::Sglang => "providers.sglang",
+            ApiProvider::Vllm => "providers.vllm",
+            ApiProvider::Ollama => "providers.ollama",
+            ApiProvider::Xiaomi => "providers.xiaomi",
+            ApiProvider::NvidiaNim => "providers.nvidia_nim",
+            ApiProvider::Deepseek | ApiProvider::DeepseekCN => return,
         };
         tracing::warn!(
             "Top-level `base_url = \"{root_base}\"` is ignored for the {provider:?} provider. \
@@ -2963,6 +3155,7 @@ impl Config {
             ApiProvider::Sakana => &providers.sakana,
             // Handled by the name-keyed early return above (#1519).
             ApiProvider::Custom => unreachable!("custom provider resolved by name above"),
+            ApiProvider::Xiaomi => &providers.xiaomi,
         })
     }
 
@@ -3218,6 +3411,7 @@ impl Config {
             ApiProvider::Custom => codewhale_config::ProviderKind::Custom
                 .provider()
                 .default_model(),
+            ApiProvider::Xiaomi => DEFAULT_XIAOMI_MODEL,
         }
         .to_string()
     }
@@ -3269,6 +3463,7 @@ impl Config {
             // Custom reads its base_url from the named `[providers.<name>]`
             // table (via provider_base), never from the legacy root field.
             | ApiProvider::Custom => None,
+            | ApiProvider::Xiaomi => None,
         };
         let configured_base_url = provider_base.or(root_base);
         let base = if provider == ApiProvider::XiaomiMimo {
@@ -3336,6 +3531,14 @@ impl Config {
                     .to_string()
                 })
         };
+                }
+                ApiProvider::Sglang => DEFAULT_SGLANG_BASE_URL,
+                ApiProvider::Vllm => DEFAULT_VLLM_BASE_URL,
+                ApiProvider::Ollama => DEFAULT_OLLAMA_BASE_URL,
+                ApiProvider::Xiaomi => DEFAULT_XIAOMI_BASE_URL,
+            }
+            .to_string()
+        });
         normalize_base_url(&base)
     }
 
@@ -3360,6 +3563,21 @@ impl Config {
     /// placeholder, not empty whitespace).
     pub fn deepseek_api_key(&self) -> Result<String> {
         let provider = self.api_provider();
+        let slot = match provider {
+            ApiProvider::Deepseek | ApiProvider::DeepseekCN => "deepseek",
+            ApiProvider::NvidiaNim => "nvidia-nim",
+            ApiProvider::Openai => "openai",
+            ApiProvider::Atlascloud => "atlascloud",
+            ApiProvider::WanjieArk => "wanjie-ark",
+            ApiProvider::Openrouter => "openrouter",
+            ApiProvider::Novita => "novita",
+            ApiProvider::Fireworks => "fireworks",
+            ApiProvider::Moonshot => "moonshot",
+            ApiProvider::Sglang => "sglang",
+            ApiProvider::Vllm => "vllm",
+            ApiProvider::Ollama => "ollama",
+            ApiProvider::Xiaomi => "xiaomi",
+        };
 
         // 0. DeepSeek compatibility slot. The legacy top-level `api_key`
         // belongs to DeepSeek only; provider-specific keys below must win for
@@ -3489,6 +3707,10 @@ impl Config {
                 anyhow::bail!("{}", missing_provider_api_key_message(provider)?)
             }
             ApiProvider::OpenaiCodex => anyhow::bail!("{}", crate::oauth::missing_auth_message()),
+            ApiProvider::Xiaomi => anyhow::bail!(
+                "Xiaomi MiMo API key not found. Run 'codewhale auth set --provider xiaomi', \
+                 set MIMO_API_KEY, or add [providers.xiaomi] api_key in ~/.deepseek/config.toml."
+            ),
             // Self-hosted deployments commonly run without auth on localhost.
             // Return an empty key and let the client omit the Authorization header.
             ApiProvider::Sglang | ApiProvider::Vllm | ApiProvider::Ollama => Ok(String::new()),
@@ -4398,6 +4620,11 @@ fn apply_env_overrides(config: &mut Config) {
                     .providers
                     .get_or_insert_with(ProvidersConfig::default)
                     .volcengine
+            ApiProvider::Xiaomi => {
+                config
+                    .providers
+                    .get_or_insert_with(ProvidersConfig::default)
+                    .xiaomi
                     .base_url = Some(value);
             }
             ApiProvider::Atlascloud => {
@@ -4702,6 +4929,7 @@ fn apply_env_overrides(config: &mut Config) {
                 .custom
                 .entry(custom_key.expect("custom key captured for custom provider"))
                 .or_default(),
+            ApiProvider::Xiaomi => &mut providers.xiaomi,
         };
         let mut provider_headers = entry.http_headers.clone().unwrap_or_default();
         provider_headers.extend(headers);
@@ -4729,6 +4957,21 @@ fn apply_env_overrides(config: &mut Config) {
     }
     if matches!(config.api_provider(), ApiProvider::Ollama)
         && let Ok(value) = std::env::var("OLLAMA_MODEL")
+    {
+        config.default_text_model = Some(value);
+    }
+    if matches!(config.api_provider(), ApiProvider::Xiaomi)
+        && let Ok(value) = std::env::var("MIMO_BASE_URL")
+        && !value.trim().is_empty()
+    {
+        config
+            .providers
+            .get_or_insert_with(ProvidersConfig::default)
+            .xiaomi
+            .base_url = Some(value);
+    }
+    if matches!(config.api_provider(), ApiProvider::Xiaomi)
+        && let Ok(value) = std::env::var("MIMO_MODEL")
     {
         config.default_text_model = Some(value);
     }
@@ -4920,6 +5163,7 @@ fn apply_env_overrides(config: &mut Config) {
                 ApiProvider::Stepfun => &mut providers.stepfun,
                 ApiProvider::Minimax => &mut providers.minimax,
                 ApiProvider::Sakana => &mut providers.sakana,
+                ApiProvider::Xiaomi => &mut providers.xiaomi,
             };
             entry.model = Some(value);
         }
@@ -5256,6 +5500,21 @@ fn resolve_xiaomi_mimo_base_url(
                 XIAOMI_MIMO_PAY_AS_YOU_GO_BASE_URL.to_string()
             }
         }
+    match provider {
+        ApiProvider::Deepseek => DEFAULT_DEEPSEEK_BASE_URL,
+        ApiProvider::DeepseekCN => DEFAULT_DEEPSEEKCN_BASE_URL,
+        ApiProvider::NvidiaNim => DEFAULT_NVIDIA_NIM_BASE_URL,
+        ApiProvider::Openai => DEFAULT_OPENAI_BASE_URL,
+        ApiProvider::Atlascloud => DEFAULT_ATLASCLOUD_BASE_URL,
+        ApiProvider::WanjieArk => DEFAULT_WANJIE_ARK_BASE_URL,
+        ApiProvider::Openrouter => DEFAULT_OPENROUTER_BASE_URL,
+        ApiProvider::Novita => DEFAULT_NOVITA_BASE_URL,
+        ApiProvider::Fireworks => DEFAULT_FIREWORKS_BASE_URL,
+        ApiProvider::Moonshot => DEFAULT_MOONSHOT_BASE_URL,
+        ApiProvider::Sglang => DEFAULT_SGLANG_BASE_URL,
+        ApiProvider::Vllm => DEFAULT_VLLM_BASE_URL,
+        ApiProvider::Ollama => DEFAULT_OLLAMA_BASE_URL,
+        ApiProvider::Xiaomi => DEFAULT_XIAOMI_BASE_URL,
     }
 }
 
@@ -5692,6 +5951,7 @@ fn merge_providers(
             minimax: merge_provider_config(base.minimax, override_cfg.minimax),
             sakana: merge_provider_config(base.sakana, override_cfg.sakana),
             custom: merge_custom_providers(base.custom, override_cfg.custom),
+            xiaomi: merge_provider_config(base.xiaomi, override_cfg.xiaomi),
         }),
     }
 }
@@ -6149,6 +6409,39 @@ pub fn active_provider_has_config_api_key(config: &Config) -> bool {
 #[must_use]
 pub fn active_provider_has_env_api_key(config: &Config) -> bool {
     provider_env_api_key(config.api_provider()).is_some()
+    match config.api_provider() {
+        ApiProvider::Deepseek | ApiProvider::DeepseekCN => {
+            std::env::var("DEEPSEEK_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+        }
+        ApiProvider::NvidiaNim => {
+            std::env::var("NVIDIA_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+                || std::env::var("NVIDIA_NIM_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+        }
+        ApiProvider::Openai => std::env::var("OPENAI_API_KEY").is_ok_and(|k| !k.trim().is_empty()),
+        ApiProvider::Atlascloud => {
+            std::env::var("ATLASCLOUD_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+        }
+        ApiProvider::WanjieArk => {
+            std::env::var("WANJIE_ARK_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+                || std::env::var("WANJIE_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+                || std::env::var("WANJIE_MAAS_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+        }
+        ApiProvider::Openrouter => {
+            std::env::var("OPENROUTER_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+        }
+        ApiProvider::Novita => std::env::var("NOVITA_API_KEY").is_ok_and(|k| !k.trim().is_empty()),
+        ApiProvider::Fireworks => {
+            std::env::var("FIREWORKS_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+        }
+        ApiProvider::Moonshot => {
+            std::env::var("MOONSHOT_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+                || std::env::var("KIMI_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+        }
+        ApiProvider::Sglang => std::env::var("SGLANG_API_KEY").is_ok_and(|k| !k.trim().is_empty()),
+        ApiProvider::Vllm => std::env::var("VLLM_API_KEY").is_ok_and(|k| !k.trim().is_empty()),
+        ApiProvider::Ollama => std::env::var("OLLAMA_API_KEY").is_ok_and(|k| !k.trim().is_empty()),
+        ApiProvider::Xiaomi => std::env::var("MIMO_API_KEY").is_ok_and(|k| !k.trim().is_empty()),
+    }
 }
 
 #[must_use]
@@ -6165,6 +6458,37 @@ pub fn has_api_key_for(config: &Config, provider: ApiProvider) -> bool {
         .env_vars()
         .iter()
         .any(|var| std::env::var(var).is_ok_and(|k| !k.trim().is_empty()))
+    let env_var = match provider {
+        ApiProvider::Deepseek | ApiProvider::DeepseekCN => "DEEPSEEK_API_KEY",
+        ApiProvider::NvidiaNim => "NVIDIA_API_KEY",
+        ApiProvider::Openai => "OPENAI_API_KEY",
+        ApiProvider::Atlascloud => "ATLASCLOUD_API_KEY",
+        ApiProvider::WanjieArk => "WANJIE_ARK_API_KEY",
+        ApiProvider::Openrouter => "OPENROUTER_API_KEY",
+        ApiProvider::Novita => "NOVITA_API_KEY",
+        ApiProvider::Fireworks => "FIREWORKS_API_KEY",
+        ApiProvider::Moonshot => "MOONSHOT_API_KEY",
+        ApiProvider::Sglang => "SGLANG_API_KEY",
+        ApiProvider::Vllm => "VLLM_API_KEY",
+        ApiProvider::Ollama => "OLLAMA_API_KEY",
+        ApiProvider::Xiaomi => "MIMO_API_KEY",
+    };
+    if std::env::var(env_var).is_ok_and(|k| !k.trim().is_empty()) {
+        return true;
+    }
+    if matches!(provider, ApiProvider::NvidiaNim)
+        && std::env::var("NVIDIA_NIM_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+    {
+        return true;
+    }
+    if matches!(provider, ApiProvider::WanjieArk)
+        && (std::env::var("WANJIE_API_KEY").is_ok_and(|k| !k.trim().is_empty())
+            || std::env::var("WANJIE_MAAS_API_KEY").is_ok_and(|k| !k.trim().is_empty()))
+    {
+        return true;
+    }
+    if matches!(provider, ApiProvider::Moonshot)
+        && std::env::var("KIMI_API_KEY").is_ok_and(|k| !k.trim().is_empty())
     {
         return true;
     }
@@ -6311,6 +6635,25 @@ pub fn save_api_key_for(provider: ApiProvider, api_key: &str) -> Result<PathBuf>
 
     let key_inside = provider_config_key(provider).context("provider api key table")?;
     let table_name = format!("providers.{key_inside}");
+    let table_name = match provider {
+        ApiProvider::Deepseek | ApiProvider::DeepseekCN => {
+            return Err(anyhow::anyhow!(
+                "save_api_key_for: DeepSeek variants must use the root api_key field, not provider-specific storage"
+            ));
+        }
+        ApiProvider::NvidiaNim => "providers.nvidia_nim",
+        ApiProvider::Openai => "providers.openai",
+        ApiProvider::Atlascloud => "providers.atlascloud",
+        ApiProvider::WanjieArk => "providers.wanjie_ark",
+        ApiProvider::Openrouter => "providers.openrouter",
+        ApiProvider::Novita => "providers.novita",
+        ApiProvider::Fireworks => "providers.fireworks",
+        ApiProvider::Moonshot => "providers.moonshot",
+        ApiProvider::Sglang => "providers.sglang",
+        ApiProvider::Vllm => "providers.vllm",
+        ApiProvider::Ollama => "providers.ollama",
+        ApiProvider::Xiaomi => "providers.xiaomi",
+    };
 
     // Parse existing TOML (or start fresh) so we can edit the right table
     // without disturbing other sections.
@@ -6330,6 +6673,25 @@ pub fn save_api_key_for(provider: ApiProvider, api_key: &str) -> Result<PathBuf>
         .or_insert_with(|| toml::Value::Table(toml::value::Table::new()))
         .as_table_mut()
         .context("`providers` must be a table.")?;
+    let key_inside = match provider {
+        ApiProvider::Deepseek | ApiProvider::DeepseekCN => {
+            return Err(anyhow::anyhow!(
+                "save_api_key_for: DeepSeek variants must use the root api_key field, not provider-specific storage"
+            ));
+        }
+        ApiProvider::NvidiaNim => "nvidia_nim",
+        ApiProvider::Openai => "openai",
+        ApiProvider::Atlascloud => "atlascloud",
+        ApiProvider::WanjieArk => "wanjie_ark",
+        ApiProvider::Openrouter => "openrouter",
+        ApiProvider::Novita => "novita",
+        ApiProvider::Fireworks => "fireworks",
+        ApiProvider::Moonshot => "moonshot",
+        ApiProvider::Sglang => "sglang",
+        ApiProvider::Vllm => "vllm",
+        ApiProvider::Ollama => "ollama",
+        ApiProvider::Xiaomi => "xiaomi",
+    };
     let entry = providers
         .entry(key_inside.to_string())
         .or_insert_with(|| toml::Value::Table(toml::value::Table::new()))
@@ -6405,6 +6767,22 @@ pub fn save_provider_auth_mode_for(provider: ApiProvider, auth_mode: &str) -> Re
 fn provider_config_key(provider: ApiProvider) -> Result<&'static str> {
     if matches!(provider, ApiProvider::Deepseek | ApiProvider::DeepseekCN) {
         anyhow::bail!("DeepSeek stores auth at the root config level");
+    match provider {
+        ApiProvider::Deepseek | ApiProvider::DeepseekCN => {
+            anyhow::bail!("DeepSeek stores auth at the root config level")
+        }
+        ApiProvider::NvidiaNim => Ok("nvidia_nim"),
+        ApiProvider::Openai => Ok("openai"),
+        ApiProvider::Atlascloud => Ok("atlascloud"),
+        ApiProvider::WanjieArk => Ok("wanjie_ark"),
+        ApiProvider::Openrouter => Ok("openrouter"),
+        ApiProvider::Novita => Ok("novita"),
+        ApiProvider::Fireworks => Ok("fireworks"),
+        ApiProvider::Moonshot => Ok("moonshot"),
+        ApiProvider::Sglang => Ok("sglang"),
+        ApiProvider::Vllm => Ok("vllm"),
+        ApiProvider::Ollama => Ok("ollama"),
+        ApiProvider::Xiaomi => Ok("xiaomi"),
     }
     provider
         .metadata()
